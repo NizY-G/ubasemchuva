@@ -1,0 +1,55 @@
+{
+  "name": "UbaSEMChuva",
+  "short_name": "UbaSEMChuva",
+  "description": "Painel colaborativo da viagem para Ubatuba (29/12/2026 a 02/01/2027) com roteiro, rateio financeiro, checklists e fotos.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Financeiro & Rateio",
+      "short_name": "Gastos",
+      "url": "./index.html#financeiro",
+      "icons": [
+        {
+          "src": "./icon.svg",
+          "sizes": "any"
+        }
+      ]
+    },
+    {
+      "name": "Roteiro por Dia",
+      "short_name": "Roteiro",
+      "url": "./index.html#roteiro",
+      "icons": [
+        {
+          "src": "./icon.svg",
+          "sizes": "any"
+        }
+      ]
+    },
+    {
+      "name": "Listas & Checklist",
+      "short_name": "Checklist",
+      "url": "./index.html#listas",
+      "icons": [
+        {
+          "src": "./icon.svg",
+          "sizes": "any"
+        }
+      ]
+    }
+  ]
+}

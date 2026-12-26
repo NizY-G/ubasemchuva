@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="sky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="55%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+    <linearGradient id="sea" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0c4a6e"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#sky)"/>
+  <!-- Fogos de Ano Novo -->
+  <g stroke-linecap="round" stroke-width="5">
+    <g transform="translate(335,145)">
+      <line x1="0" y1="-65" x2="0" y2="-22" stroke="#fde047"/>
+      <line x1="0" y1="22" x2="0" y2="65" stroke="#fb923c"/>
+      <line x1="-65" y1="0" x2="-22" y2="0" stroke="#fde047"/>
+      <line x1="22" y1="0" x2="65" y2="0" stroke="#f472b6"/>
+      <line x1="-46" y1="-46" x2="-16" y2="-16" stroke="#f472b6"/>
+      <line x1="46" y1="-46" x2="16" y2="-16" stroke="#fde047"/>
+      <line x1="-46" y1="46" x2="-16" y2="16" stroke="#38bdf8"/>
+      <line x1="46" y1="46" x2="16" y2="16" stroke="#fb923c"/>
+      <circle cx="0" cy="0" r="8" fill="#fef08a"/>
+    </g>
+    <g transform="translate(235,210) scale(0.62)">
+      <line x1="0" y1="-65" x2="0" y2="-22" stroke="#38bdf8"/>
+      <line x1="0" y1="22" x2="0" y2="65" stroke="#fde047"/>
+      <line x1="-65" y1="0" x2="-22" y2="0" stroke="#fbbf24"/>
+      <line x1="22" y1="0" x2="65" y2="0" stroke="#38bdf8"/>
+      <line x1="-46" y1="-46" x2="-16" y2="-16" stroke="#fde047"/>
+      <line x1="46" y1="-46" x2="16" y2="-16" stroke="#f97316"/>
+      <line x1="-46" y1="46" x2="-16" y2="16" stroke="#f472b6"/>
+      <line x1="46" y1="46" x2="16" y2="16" stroke="#fde047"/>
+      <circle cx="0" cy="0" r="8" fill="#fff"/>
+    </g>
+  </g>
+  <!-- Estrelas -->
+  <circle cx="110" cy="95" r="4" fill="#fef08a"/>
+  <circle cx="190" cy="70" r="3" fill="#fff"/>
+  <circle cx="430" cy="85" r="3.5" fill="#fde047"/>
+  <circle cx="415" cy="240" r="3" fill="#38bdf8"/>
+  <!-- Mar -->
+  <path d="M0 345 Q 128 315, 256 345 T 512 345 L 512 512 L 0 512 Z" fill="url(#sea)"/>
+  <path d="M0 390 Q 95 360, 190 390 T 380 390 T 570 390 L 512 512 L 0 512 Z" fill="#082f49" opacity="0.85"/>
+  <!-- Reflexo dourado -->
+  <ellipse cx="335" cy="365" rx="58" ry="8" fill="#fbbf24" opacity="0.55"/>
+  <ellipse cx="335" cy="382" rx="34" ry="5" fill="#fde047" opacity="0.4"/>
+  <!-- Palmeira -->
+  <path d="M78 445 Q 92 315 112 205" stroke="#090d16" stroke-width="20" fill="none" stroke-linecap="round"/>
+  <path d="M112 205 Q 60 175 18 205 Q 68 208 112 205 Z" fill="#090d16"/>
+  <path d="M112 205 Q 72 135 28 135 Q 75 162 112 205 Z" fill="#090d16"/>
+  <path d="M112 205 Q 115 125 90 95 Q 125 140 112 205 Z" fill="#090d16"/>
+  <path d="M112 205 Q 165 135 205 150 Q 155 170 112 205 Z" fill="#090d16"/>
+  <path d="M112 205 Q 175 185 205 228 Q 155 212 112 205 Z" fill="#090d16"/>
+  <!-- Texto -->
+  <text x="256" y="465" font-family="system-ui, -apple-system, sans-serif" font-size="44" font-weight="800" fill="#f8fafc" text-anchor="middle" letter-spacing="1">UbaSEMChuva</text>
+</svg>

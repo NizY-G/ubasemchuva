@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>UbaSEMChuva — Viagem em Grupo</title>
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .glass { background: rgba(15, 23, 42, 0.85); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+    .tab-active { color: #38bdf8; }
+    .tab-active .tab-icon-wrap { background: rgba(56, 189, 248, 0.16); border-color: rgba(56, 189, 248, 0.35); }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen selection:bg-sky-500 selection:text-white">
+
+  <!-- ==================== TELA DE LOGIN ==================== -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-sky-950 to-slate-900">
+    <div class="w-full max-w-md rounded-3xl border border-slate-700/60 bg-slate-900/90 p-7 shadow-2xl backdrop-blur-xl">
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-20 h-20 rounded-2xl overflow-hidden shadow-lg ring-2 ring-amber-400/50 mb-4">
+          <img src="./icon.svg" alt="Ícone UbaSEMChuva" class="w-full h-full object-cover">
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-sky-400 via-cyan-300 to-amber-300 bg-clip-text text-transparent">
+          UbaSEMChuva
+        </h1>
+        <p class="text-sm text-slate-400 mt-1">Ubatuba 2026/27 · 29/12 a 02/01</p>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="login-nick" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+            Usuário (nick)
+          </label>
+          <input
+            id="login-nick"
+            type="text"
+            autocomplete="username"
+            required
+            placeholder="ex: gabriel"
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-slate-100 placeholder-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+          />
+          <p class="text-[11px] text-slate-400 mt-1">
+            Entrará como <span id="email-preview" class="text-sky-400 font-mono">usuario@ubasemchuva.com</span>
+          </p>
+        </div>
+
+        <div>
+          <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+            Senha
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            autocomplete="current-password"
+            required
+            placeholder="Sua senha individual"
+            class="w-full rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-3 text-slate-100 placeholder-slate-500 focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-500/30"
+          />
+        </div>
+
+        <div id="login-error" class="hidden rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-300"></div>
+
+        <button
+          id="login-btn"
+          type="submit"
+          class="w-full rounded-xl bg-gradient-to-r from-sky-500 to-cyan-500 py-3 font-bold text-slate-950 shadow-lg shadow-sky-500/20 hover:from-sky-400 hover:to-cyan-400 transition active:scale-[0.98]"
+        >
+          Entrar na viagem
+        </button>
+      </form>
+
+      <div id="demo-badge" class="hidden mt-5 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-center text-xs text-amber-200">
+        Modo local ativo (sem chaves do Firebase). Digite qualquer nick e senha para testar o app agora!
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== APP PRINCIPAL ==================== -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-30 glass border-b border-slate-800/80 px-4 py-3">
+      <div class="max-w-5xl mx-auto flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <img src="./icon.svg" alt="UbaSEMChuva" class="w-9 h-9 rounded-xl ring-1 ring-amber-400/40">
+          <div>
+            <h1 class="text-base font-extrabold leading-tight tracking-tight">UbaSEMChuva</h1>
+            <p class="text-[11px] text-slate-400 leading-tight" id="sync-status">Conectando...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="current-user-badge" class="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-slate-800 border border-slate-700 px-3 py-1 text-xs font-medium text-sky-300">
+            👤 <span id="current-user-name">...</span>
+          </span>
+          <button id="logout-btn" title="Sair da conta" class="rounded-xl border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-rose-500/20 hover:text-rose-300 hover:border-rose-500/40 transition">
+            Sair
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Conteúdo com espaço inferior para a barra fixa -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-28 space-y-5">
+
+      <!-- ===== TAB: DASHBOARD ===== -->
+      <section id="tab-dashboard" class="tab-panel space-y-5">
+        <div class="rounded-3xl bg-gradient-to-r from-sky-600 via-blue-700 to-indigo-800 p-5 sm:p-6 shadow-xl relative overflow-hidden">
+          <div class="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <span class="inline-block rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-200 mb-2">
+                🎉 Réveillon na Praia
+              </span>
+              <h2 class="text-2xl sm:text-3xl font-black text-white">Ubatuba 2026/27</h2>
+              <p class="text-sm text-sky-100 mt-1">29/12/2026 a 02/01/2027</p>
+            </div>
+            <div class="rounded-2xl bg-slate-950/35 border border-white/15 px-5 py-3 text-center backdrop-blur-sm">
+              <div id="countdown-days" class="text-3xl font-black text-amber-300">--</div>
+              <div class="text-[11px] uppercase tracking-wider text-sky-100">dias restantes</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <p class="text-xs text-slate-400">Total Gasto</p>
+            <p id="kpi-total" class="text-xl font-black text-white mt-1">R$ 0,00</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <p class="text-xs text-slate-400">Custo por Pessoa</p>
+            <p id="kpi-per-person" class="text-xl font-black text-sky-400 mt-1">R$ 0,00</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <p class="text-xs text-slate-400">Orçamento Restante</p>
+            <p id="kpi-budget-left" class="text-xl font-black text-emerald-400 mt-1">R$ 0,00</p>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <p class="text-xs text-slate-400">Checklists Feitas</p>
+            <p id="kpi-checklist" class="text-xl font-black text-amber-400 mt-1">0%</p>
+          </div>
+        </div>
+
+        <!-- Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <h3 class="text-sm font-bold text-slate-200 mb-3">Gastos por Categoria</h3>
+            <div class="h-56 flex items-center justify-center"><canvas id="chart-category"></canvas></div>
+          </div>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+            <h3 class="text-sm font-bold text-slate-200 mb-3">Total Pago por Pessoa</h3>
+            <div class="h-56 flex items-center justify-center"><canvas id="chart-person"></canvas></div>
+          </div>
+        </div>
+
+        <!-- Mural -->
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+          <h3 class="text-sm font-bold text-slate-200 mb-2">📌 Mural de Avisos</h3>
+          <textarea id="notice-board" rows="3" placeholder="Escreva avisos importantes para o grupo..." class="w-full rounded-xl border border-slate-700 bg-slate-950/60 p-3 text-sm text-slate-200 focus:border-sky-400 focus:outline-none"></textarea>
+          <div class="flex justify-end mt-2">
+            <button id="save-notice-btn" class="rounded-xl bg-sky-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400 transition">Salvar aviso</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TAB: ROTEIRO ===== -->
+      <section id="tab-roteiro" class="tab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold">Roteiro por Dia</h2>
+          <div class="flex gap-1.5 overflow-x-auto hide-scrollbar" id="day-filters"></div>
+        </div>
+
+        <form id="itinerary-form" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <select id="itin-day" class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+            <option value="29/12">29/12 (Ter)</option>
+            <option value="30/12">30/12 (Qua)</option>
+            <option value="31/12">31/12 (Qui)</option>
+            <option value="01/01">01/01 (Sex)</option>
+            <option value="02/01">02/01 (Sáb)</option>
+          </select>
+          <input id="itin-time" type="time" required class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <input id="itin-title" type="text" required placeholder="Atividade (ex: Praia Grande)" class="sm:col-span-6 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <button type="submit" class="sm:col-span-2 rounded-xl bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400 transition">+ Adicionar</button>
+        </form>
+
+        <div id="itinerary-list" class="space-y-2.5"></div>
+      </section>
+
+      <!-- ===== TAB: FINANCEIRO ===== -->
+      <section id="tab-financeiro" class="tab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold">Financeiro & Rateio</h2>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="text-slate-400">Orçamento total (R$):</label>
+            <input id="budget-input" type="number" step="50" class="w-28 rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-right font-bold text-emerald-400">
+          </div>
+        </div>
+
+        <form id="expense-form" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input id="exp-desc" type="text" required placeholder="Descrição (ex: Mercado, Uber)" class="sm:col-span-4 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <input id="exp-amount" type="number" step="0.01" min="0.01" required placeholder="Valor (R$)" class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <select id="exp-category" class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+            <option value="Mercado">Mercado</option>
+            <option value="Hospedagem">Hospedagem</option>
+            <option value="Transporte">Transporte</option>
+            <option value="Passeios">Passeios</option>
+            <option value="Bebidas">Bebidas</option>
+            <option value="Outros">Outros</option>
+          </select>
+          <input id="exp-payer" type="text" required placeholder="Quem pagou" class="sm:col-span-2 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <button type="submit" class="sm:col-span-2 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition">+ Lançar</button>
+        </form>
+
+        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+          <h3 class="text-sm font-bold text-amber-300 mb-2">🤝 Acerto de Contas (Quem paga quem)</h3>
+          <div id="settlements-list" class="space-y-1.5 text-xs text-slate-300"></div>
+        </div>
+
+        <div id="expenses-list" class="space-y-2"></div>
+      </section>
+
+      <!-- ===== TAB: LISTAS ===== -->
+      <section id="tab-listas" class="tab-panel hidden space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-lg font-extrabold">Listas & Checklist</h2>
+          <div class="flex gap-1.5 overflow-x-auto hide-scrollbar" id="list-tabs"></div>
+        </div>
+
+        <form id="checklist-form" class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input id="chk-text" type="text" required placeholder="Novo item..." class="sm:col-span-6 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <input id="chk-owner" type="text" placeholder="Responsável (opcional)" class="sm:col-span-4 rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-2 text-xs">
+          <button type="submit" class="sm:col-span-2 rounded-xl bg-sky-500 px-3 py-2 text-xs font-bold text-slate-950 hover:bg-sky-400 transition">+ Item</button>
+        </form>
+
+        <div id="checklist-items" class="space-y-2"></div>
+      </section>
+
+      <!-- ===== TAB: FOTOS & INFO ===== -->
+      <section id="tab-info" class="tab-panel hidden space-y-5">
+        <div>
+          <h2 class="text-lg font-extrabold mb-3">Informações Úteis</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <label class="text-xs font-bold text-sky-400">📍 Endereço / Hospedagem</label>
+              <textarea id="info-address" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950/60 p-2.5 text-xs"></textarea>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <label class="text-xs font-bold text-amber-400">📶 Wi-Fi / Regras da Casa</label>
+              <textarea id="info-wifi" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950/60 p-2.5 text-xs"></textarea>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <label class="text-xs font-bold text-emerald-400">🚌 Transporte / Horários</label>
+              <textarea id="info-transport" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950/60 p-2.5 text-xs"></textarea>
+            </div>
+            <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
+              <label class="text-xs font-bold text-purple-400">📞 Contatos Importantes</label>
+              <textarea id="info-contacts" rows="2" class="mt-1.5 w-full rounded-xl border border-slate-700 bg-slate-950/60 p-2.5 text-xs"></textarea>
+            </div>
+          </div>
+          <div class="flex justify-end mt-2">
+            <button id="save-info-btn" class="rounded-xl bg-sky-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-sky-400 transition">Salvar informações</button>
+          </div>
+        </div>
+
+        <div>
+          <h2 class="text-lg font-extrabold mb-3">Galeria de Fotos</h2>
+          <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4 flex flex-wrap gap-2 items-center">
+            <input id="photo-file" type="file" accept="image/*" class="text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-sky-500 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-slate-950 hover:file:bg-sky-400">
+            <input id="photo-caption" type="text" placeholder="Legenda (opcional)" class="flex-1 min-w-[160px] rounded-xl border border-slate-700 bg-slate-950/70 px-3 py-1.5 text-xs">
+            <button id="upload-photo-btn" class="rounded-xl bg-emerald-500 px-4 py-1.5 text-xs font-bold text-slate-950 hover:bg-emerald-400 transition">Enviar Foto</button>
+          </div>
+          <div id="photos-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mt-4"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== MENU FIXO INFERIOR ==================== -->
+    <nav class="fixed bottom-0 left-0 right-0 z-40 glass border-t border-slate-800/90 px-2 pt-2 pb-safe">
+      <div class="max-w-lg mx-auto grid grid-cols-5 gap-1">
+        <button data-tab="dashboard" class="nav-tab tab-active flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-bold transition">
+          <span class="tab-icon-wrap flex items-center justify-center w-9 h-7 rounded-xl border border-transparent text-base transition">📊</span>
+          <span>Painel</span>
+        </button>
+        <button data-tab="roteiro" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-400 transition">
+          <span class="tab-icon-wrap flex items-center justify-center w-9 h-7 rounded-xl border border-transparent text-base transition">🗓️</span>
+          <span>Roteiro</span>
+        </button>
+        <button data-tab="financeiro" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-400 transition">
+          <span class="tab-icon-wrap flex items-center justify-center w-9 h-7 rounded-xl border border-transparent text-base transition">💸</span>
+          <span>Gastos</span>
+        </button>
+        <button data-tab="listas" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-400 transition">
+          <span class="tab-icon-wrap flex items-center justify-center w-9 h-7 rounded-xl border border-transparent text-base transition">✅</span>
+          <span>Listas</span>
+        </button>
+        <button data-tab="info" class="nav-tab flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-400 transition">
+          <span class="tab-icon-wrap flex items-center justify-center w-9 h-7 rounded-xl border border-transparent text-base transition">📸</span>
+          <span>Fotos</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Firebase SDK (Module) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, doc, onSnapshot, setDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // COLE SUAS CHAVES DO FIREBASE AQUI (Fase 2 -> Passo E)
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAFwQlkTpcU9MxqhZIwIxm5RGSTzQyq-PU",
+      authDomain: "ubasemchuva.firebaseapp.com",
+      projectId: "ubasemchuva",
+      storageBucket: "ubasemchuva.firebasestorage.app",
+      messagingSenderId: "419434320187",
+      appId: "1:419434320187:web:1ce562cdb46da497a3e71e"
+    };
+    const EMAIL_DOMAIN = "ubasemchuva.com";
+    const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("SUA_");
+
+    const DEFAULT_STATE = {
+      budget: 5000,
+      notice: "Bem-vindos ao UbaSEMChuva! Atualizem seus gastos e itens da mala por aqui.",
+      info: {
+        address: "Check-in: 29/12 às 14h · Ubatuba - SP",
+        wifi: "Rede: UbaSEMChuva_5G",
+        transport: "Saída prevista dia 29/12 pela manhã",
+        contacts: "Emergência / SAMU: 192"
+      },
+      itinerary: [
+        { id: "i1", day: "29/12", time: "14:00", title: "Check-in e organização da casa", done: false },
+        { id: "i2", day: "31/12", time: "22:00", title: "Festa de Réveillon na praia", done: false }
+      ],
+      expenses: [
+        { id: "e1", desc: "Adiantamento Hospedagem", amount: 1200, category: "Hospedagem", payer: "gabriel" }
+      ],
+      checklists: {
+        mercado: [
+          { id: "c1", text: "Gelo e carvão", owner: "", done: false },
+          { id: "c2", text: "Água e sucos", owner: "", done: false }
+        ],
+        mala: [
+          { id: "c3", text: "Protetor solar", owner: "", done: false },
+          { id: "c4", text: "Roupa branca para o Ano Novo", owner: "", done: false }
+        ],
+        casa: [
+          { id: "c5", text: "Toalhas de banho", owner: "", done: false }
+        ],
+        docs: [
+          { id: "c6", text: "RG / CNH", owner: "", done: false }
+        ]
+      },
+      photos: []
+    };
+
+    const LIST_LABELS = {
+      mercado: "🛒 Mercado",
+      mala: "🧳 Mala",
+      casa: "🏠 Casa",
+      docs: "📄 Docs"
+    };
+
+    let state = structuredClone(DEFAULT_STATE);
+    let currentUserNick = localStorage.getItem("ubasemchuva_local_user") || "";
+    let activeDayFilter = "Todos";
+    let activeListTab = "mercado";
+    let catChart = null;
+    let personChart = null;
+
+    let app = null, auth = null, db = null, tripDocRef = null, unsubSnapshot = null;
+
+    if (isFirebaseConfigured) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      tripDocRef = doc(db, "viagens", "ubasemchuva_2026");
+    } else {
+      document.getElementById("demo-badge").classList.remove("hidden");
+      const savedLocal = localStorage.getItem("ubasemchuva_state");
+      if (savedLocal) {
+        try { state = JSON.parse(savedLocal); } catch {}
+      }
+    }
+
+    const nickToEmail = (raw) => {
+      const clean = raw.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
+      if (!clean) return "";
+      return clean.includes("@") ? clean : `${clean}@${EMAIL_DOMAIN}`;
+    };
+
+    const nickInput = document.getElementById("login-nick");
+    const emailPreview = document.getElementById("email-preview");
+    nickInput.addEventListener("input", () => {
+      const mail = nickToEmail(nickInput.value);
+      emailPreview.textContent = mail || `usuario@${EMAIL_DOMAIN}`;
+    });
+
+    function showApp(nick) {
+      currentUserNick = nick;
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("app-shell").classList.remove("hidden");
+      document.getElementById("current-user-name").textContent = nick;
+      document.getElementById("exp-payer").value = nick;
+      renderAll();
+    }
+
+    function showLogin() {
+      document.getElementById("app-shell").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      if (unsubSnapshot) { unsubSnapshot(); unsubSnapshot = null; }
+    }
+
+    function setSyncStatus(text, ok = true) {
+      const el = document.getElementById("sync-status");
+      el.textContent = text;
+      el.className = `text-[11px] leading-tight ${ok ? "text-emerald-400" : "text-amber-400"}`;
+    }
+
+    function saveState() {
+      if (isFirebaseConfigured && auth.currentUser) {
+        setDoc(tripDocRef, state).catch(err => {
+          console.error(err);
+          setSyncStatus("Erro ao salvar na nuvem", false);
+        });
+      } else {
+        localStorage.setItem("ubasemchuva_state", JSON.stringify(state));
+        renderAll();
+      }
+    }
+
+    if (isFirebaseConfigured) {
+      onAuthStateChanged(auth, (user) => {
+        if (user) {
+          const nick = user.email.split("@")[0];
+          setSyncStatus("Sincronizado em tempo real", true);
+          showApp(nick);
+          if (unsubSnapshot) unsubSnapshot();
+          unsubSnapshot = onSnapshot(tripDocRef, (snap) => {
+            if (snap.exists()) {
+              state = { ...structuredClone(DEFAULT_STATE), ...snap.data() };
+            } else {
+              setDoc(tripDocRef, state);
+            }
+            renderAll();
+          }, () => setSyncStatus("Sem permissão no Firestore", false));
+        } else {
+          showLogin();
+        }
+      });
+    } else if (currentUserNick) {
+      setSyncStatus("Modo local (navegador)", false);
+      showApp(currentUserNick);
+    }
+
+    document.getElementById("login-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("login-error");
+      const btn = document.getElementById("login-btn");
+      errBox.classList.add("hidden");
+
+      const rawNick = nickInput.value.trim();
+      const password = document.getElementById("login-password").value;
+      const email = nickToEmail(rawNick);
+
+      if (!email) {
+        errBox.textContent = "Digite um usuário válido (ex: gabriel).";
+        errBox.classList.remove("hidden");
+        return;
+      }
+
+      if (!isFirebaseConfigured) {
+        const cleanNick = rawNick.toLowerCase();
+        localStorage.setItem("ubasemchuva_local_user", cleanNick);
+        setSyncStatus("Modo local (navegador)", false);
+        showApp(cleanNick);
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Entrando...";
+      try {
+        await signInWithEmailAndPassword(auth, email, password);
+      } catch (err) {
+        errBox.textContent = "Usuário ou senha incorretos. Confira no Console do Firebase.";
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Entrar na viagem";
+      }
+    });
+
+    document.getElementById("logout-btn").addEventListener("click", async () => {
+      if (isFirebaseConfigured) {
+        await signOut(auth);
+      } else {
+        localStorage.removeItem("ubasemchuva_local_user");
+        currentUserNick = "";
+        showLogin();
+      }
+    });
+
+    // Navigation Tabs (Bottom Bar)
+    document.querySelectorAll(".nav-tab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll(".nav-tab").forEach(b => {
+          b.classList.remove("tab-active", "font-bold");
+          b.classList.add("text-slate-400", "font-semibold");
+        });
+        btn.classList.add("tab-active", "font-bold");
+        btn.classList.remove("text-slate-400", "font-semibold");
+        document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+        document.getElementById(`tab-${target}`).classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        if (target === "dashboard") renderCharts();
+      });
+    });
+
+    const fmtBRL = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+    function updateCountdown() {
+      const target = new Date("2026-12-29T00:00:00-03:00");
+      const now = new Date();
+      const diff = Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+      document.getElementById("countdown-days").textContent = diff > 0 ? diff : "É hoje!";
+    }
+
+    function computeSettlements(expenses) {
+      const totals = {};
+      expenses.forEach(e => {
+        const p = (e.payer || "Desconhecido").trim().toLowerCase();
+        totals[p] = (totals[p] || 0) + Number(e.amount);
+      });
+      const people = Object.keys(totals);
+      if (people.length === 0) return { totals, total: 0, perPerson: 0, transfers: [] };
+      const total = people.reduce((a, p) => a + totals[p], 0);
+      const perPerson = total / people.length;
+
+      const debtors = [], creditors = [];
+      people.forEach(p => {
+        const bal = totals[p] - perPerson;
+        if (bal < -0.01) debtors.push({ name: p, amount: -bal });
+        if (bal > 0.01) creditors.push({ name: p, amount: bal });
+      });
+
+      const transfers = [];
+      let i = 0, j = 0;
+      while (i < debtors.length && j < creditors.length) {
+        const pay = Math.min(debtors[i].amount, creditors[j].amount);
+        transfers.push({ from: debtors[i].name, to: creditors[j].name, amount: pay });
+        debtors[i].amount -= pay;
+        creditors[j].amount -= pay;
+        if (debtors[i].amount < 0.01) i++;
+        if (creditors[j].amount < 0.01) j++;
+      }
+      return { totals, total, perPerson, transfers };
+    }
+
+    function renderCharts() {
+      const catTotals = {};
+      state.expenses.forEach(e => {
+        catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount);
+      });
+      const { totals: personTotals } = computeSettlements(state.expenses);
+
+      const catCtx = document.getElementById("chart-category");
+      if (catChart) catChart.destroy();
+      catChart = new Chart(catCtx, {
+        type: "doughnut",
+        data: {
+          labels: Object.keys(catTotals),
+          datasets: [{
+            data: Object.values(catTotals),
+            backgroundColor: ["#0ea5e9", "#f59e0b", "#10b981", "#a855f7", "#f43f5e", "#64748b"],
+            borderWidth: 0
+          }]
+        },
+        options: { plugins: { legend: { labels: { color: "#cbd5e1", font: { size: 11 } } } }, maintainAspectRatio: false }
+      });
+
+      const personCtx = document.getElementById("chart-person");
+      if (personChart) personChart.destroy();
+      personChart = new Chart(personCtx, {
+        type: "bar",
+        data: {
+          labels: Object.keys(personTotals),
+          datasets: [{
+            label: "Pago (R$)",
+            data: Object.values(personTotals),
+            backgroundColor: "#38bdf8",
+            borderRadius: 8
+          }]
+        },
+        options: {
+          scales: {
+            x: { ticks: { color: "#cbd5e1" }, grid: { display: false } },
+            y: { ticks: { color: "#94a3b8" }, grid: { color: "#1e293b" } }
+          },
+          plugins: { legend: { display: false } },
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    function renderAll() {
+      updateCountdown();
+      const { total, perPerson, transfers } = computeSettlements(state.expenses);
+      const budgetLeft = (Number(state.budget) || 0) - total;
+
+      document.getElementById("kpi-total").textContent = fmtBRL(total);
+      document.getElementById("kpi-per-person").textContent = fmtBRL(perPerson);
+      document.getElementById("kpi-budget-left").textContent = fmtBRL(budgetLeft);
+      document.getElementById("kpi-budget-left").className = `text-xl font-black mt-1 ${budgetLeft >= 0 ? "text-emerald-400" : "text-rose-400"}`;
+
+      const allItems = Object.values(state.checklists).flat();
+      const doneItems = allItems.filter(i => i.done).length;
+      const pct = allItems.length ? Math.round((doneItems / allItems.length) * 100) : 0;
+      document.getElementById("kpi-checklist").textContent = `${pct}%`;
+
+      document.getElementById("notice-board").value = state.notice || "";
+      document.getElementById("budget-input").value = state.budget || 0;
+      document.getElementById("info-address").value = state.info?.address || "";
+      document.getElementById("info-wifi").value = state.info?.wifi || "";
+      document.getElementById("info-transport").value = state.info?.transport || "";
+      document.getElementById("info-contacts").value = state.info?.contacts || "";
+
+      renderCharts();
+      renderItinerary();
+      renderExpenses(transfers);
+      renderChecklists();
+      renderPhotos();
+    }
+
+    document.getElementById("save-notice-btn").addEventListener("click", () => {
+      state.notice = document.getElementById("notice-board").value;
+      saveState();
+    });
+    document.getElementById("save-info-btn").addEventListener("click", () => {
+      state.info = {
+        address: document.getElementById("info-address").value,
+        wifi: document.getElementById("info-wifi").value,
+        transport: document.getElementById("info-transport").value,
+        contacts: document.getElementById("info-contacts").value
+      };
+      saveState();
+    });
+    document.getElementById("budget-input").addEventListener("change", (e) => {
+      state.budget = Number(e.target.value) || 0;
+      saveState();
+    });
+
+    function renderItinerary() {
+      const days = ["Todos", "29/12", "30/12", "31/12", "01/01", "02/01"];
+      const filterEl = document.getElementById("day-filters");
+      filterEl.innerHTML = days.map(d => `
+        <button data-day="${d}" class="rounded-lg px-2.5 py-1 text-xs font-semibold ${activeDayFilter === d ? "bg-sky-500 text-slate-950" : "bg-slate-800 text-slate-300"}">${d}</button>
+      `).join("");
+      filterEl.querySelectorAll("button").forEach(b => {
+        b.onclick = () => { activeDayFilter = b.dataset.day; renderItinerary(); };
+      });
+
+      const list = state.itinerary
+        .filter(i => activeDayFilter === "Todos" || i.day === activeDayFilter)
+        .sort((a, b) => a.day.localeCompare(b.day) || a.time.localeCompare(b.time));
+
+      document.getElementById("itinerary-list").innerHTML = list.map(i => `
+        <div class="flex items-center justify-between gap-3 rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5">
+          <label class="flex items-center gap-3 cursor-pointer flex-1">
+            <input type="checkbox" ${i.done ? "checked" : ""} data-toggle-itin="${i.id}" class="h-4 w-4 accent-sky-500 rounded">
+            <div>
+              <p class="text-sm font-semibold ${i.done ? "line-through text-slate-500" : "text-slate-100"}">${i.title}</p>
+              <p class="text-[11px] text-sky-400">${i.day} · ${i.time}</p>
+            </div>
+          </label>
+          <button data-del-itin="${i.id}" class="text-xs text-slate-500 hover:text-rose-400">Excluir</button>
+        </div>
+      `).join("") || `<p class="text-xs text-slate-500 text-center py-6">Nenhuma atividade cadastrada.</p>`;
+
+      document.querySelectorAll("[data-toggle-itin]").forEach(el => {
+        el.onchange = () => {
+          const item = state.itinerary.find(x => x.id === el.dataset.toggleItin);
+          if (item) { item.done = el.checked; saveState(); }
+        };
+      });
+      document.querySelectorAll("[data-del-itin]").forEach(el => {
+        el.onclick = () => {
+          state.itinerary = state.itinerary.filter(x => x.id !== el.dataset.delItin);
+          saveState();
+        };
+      });
+    }
+
+    document.getElementById("itinerary-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.itinerary.push({
+        id: "i" + Date.now(),
+        day: document.getElementById("itin-day").value,
+        time: document.getElementById("itin-time").value,
+        title: document.getElementById("itin-title").value.trim(),
+        done: false
+      });
+      e.target.reset();
+      saveState();
+    });
+
+    function renderExpenses(transfers) {
+      document.getElementById("settlements-list").innerHTML = transfers.length
+        ? transfers.map(t => `<p>• <strong class="text-rose-300">${t.from}</strong> paga <strong class="text-emerald-300">${fmtBRL(t.amount)}</strong> para <strong class="text-sky-300">${t.to}</strong></p>`).join("")
+        : `<p class="text-slate-400">Tudo quitado por enquanto!</p>`;
+
+      document.getElementById("expenses-list").innerHTML = state.expenses.map(ex => `
+        <div class="flex items-center justify-between rounded-2xl border border-slate-800 bg-slate-900/80 p-3.5">
+          <div>
+            <p class="text-sm font-semibold">${ex.desc}</p>
+            <p class="text-[11px] text-slate-400">${ex.category} · Pago por <span class="text-sky-400">${ex.payer}</span></p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="text-sm font-bold text-emerald-400">${fmtBRL(ex.amount)}</span>
+            <button data-del-exp="${ex.id}" class="text-xs text-slate-500 hover:text-rose-400">✕</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-del-exp]").forEach(el => {
+        el.onclick = () => {
+          state.expenses = state.expenses.filter(x => x.id !== el.dataset.delExp);
+          saveState();
+        };
+      });
+    }
+
+    document.getElementById("expense-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      state.expenses.push({
+        id: "e" + Date.now(),
+        desc: document.getElementById("exp-desc").value.trim(),
+        amount: parseFloat(document.getElementById("exp-amount").value),
+        category: document.getElementById("exp-category").value,
+        payer: document.getElementById("exp-payer").value.trim().toLowerCase()
+      });
+      e.target.reset();
+      document.getElementById("exp-payer").value = currentUserNick;
+      saveState();
+    });
+
+    function renderChecklists() {
+      const tabsEl = document.getElementById("list-tabs");
+      tabsEl.innerHTML = Object.keys(LIST_LABELS).map(k => `
+        <button data-list="${k}" class="rounded-lg px-3 py-1 text-xs font-semibold ${activeListTab === k ? "bg-sky-500 text-slate-950" : "bg-slate-800 text-slate-300"}">${LIST_LABELS[k]}</button>
+      `).join("");
+      tabsEl.querySelectorAll("button").forEach(b => {
+        b.onclick = () => { activeListTab = b.dataset.list; renderChecklists(); };
+      });
+
+      const items = state.checklists[activeListTab] || [];
+      document.getElementById("checklist-items").innerHTML = items.map(it => `
+        <div class="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
+          <label class="flex items-center gap-3 cursor-pointer flex-1">
+            <input type="checkbox" ${it.done ? "checked" : ""} data-chk="${it.id}" class="h-4 w-4 accent-emerald-500 rounded">
+            <span class="text-sm ${it.done ? "line-through text-slate-500" : "text-slate-100"}">${it.text}</span>
+            ${it.owner ? `<span class="text-[11px] rounded-full bg-slate-800 px-2 py-0.5 text-sky-300">${it.owner}</span>` : ""}
+          </label>
+          <button data-del-chk="${it.id}" class="text-xs text-slate-500 hover:text-rose-400">✕</button>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-chk]").forEach(el => {
+        el.onchange = () => {
+          const item = items.find(x => x.id === el.dataset.chk);
+          if (item) { item.done = el.checked; saveState(); }
+        };
+      });
+      document.querySelectorAll("[data-del-chk]").forEach(el => {
+        el.onclick = () => {
+          state.checklists[activeListTab] = items.filter(x => x.id !== el.dataset.delChk);
+          saveState();
+        };
+      });
+    }
+
+    document.getElementById("checklist-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!state.checklists[activeListTab]) state.checklists[activeListTab] = [];
+      state.checklists[activeListTab].push({
+        id: "c" + Date.now(),
+        text: document.getElementById("chk-text").value.trim(),
+        owner: document.getElementById("chk-owner").value.trim(),
+        done: false
+      });
+      e.target.reset();
+      saveState();
+    });
+
+    function renderPhotos() {
+      document.getElementById("photos-grid").innerHTML = (state.photos || []).map(p => `
+        <div class="rounded-2xl overflow-hidden border border-slate-800 bg-slate-900">
+          <img src="${p.url}" alt="${p.caption || "Foto"}" class="w-full h-36 object-cover">
+          <div class="p-2 flex items-center justify-between gap-1">
+            <span class="text-[11px] text-slate-300 truncate">${p.caption || "Sem legenda"}</span>
+            <button data-del-photo="${p.id}" class="text-[11px] text-rose-400">✕</button>
+          </div>
+        </div>
+      `).join("");
+
+      document.querySelectorAll("[data-del-photo]").forEach(el => {
+        el.onclick = () => {
+          state.photos = state.photos.filter(x => x.id !== el.dataset.delPhoto);
+          saveState();
+        };
+      });
+    }
+
+    document.getElementById("upload-photo-btn").addEventListener("click", () => {
+      const file = document.getElementById("photo-file").files[0];
+      if (!file) return;
+      const caption = document.getElementById("photo-caption").value.trim();
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement("canvas");
+          const maxW = 800;
+          const scale = Math.min(1, maxW / img.width);
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          state.photos.push({ id: "p" + Date.now(), url: dataUrl, caption });
+          document.getElementById("photo-file").value = "";
+          document.getElementById("photo-caption").value = "";
+          saveState();
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    const hashTab = window.location.hash.replace("#", "");
+    if (hashTab) {
+      const btn = document.querySelector(`.nav-tab[data-tab="${hashTab}"]`);
+      if (btn) btn.click();
+    }
+  </script>
+
+  <!-- Service Worker -->
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js");
+      });
+    }
+  </script>
+</body>
+</html>
