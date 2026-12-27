@@ -259,10 +259,17 @@
           </div>
         </form>
 
-        <div class="rounded-2xl border border-slate-800 bg-slate-900/80 p-4">
-          <h3 class="text-sm font-bold text-amber-300 mb-2">🤝 Acerto de Contas (Quem paga quem)</h3>
-          <div id="settlements-list" class="space-y-1.5 text-xs text-slate-300"></div>
-        </div>
+        <button
+          type="button"
+          id="open-settlements-btn"
+          class="w-full rounded-2xl border border-amber-500/30 bg-gradient-to-r from-amber-500/15 via-slate-900/90 to-sky-500/15 p-4 flex items-center justify-between gap-3 text-left hover:border-amber-400/60 hover:bg-slate-800/80 transition active:scale-[0.99]"
+        >
+          <div>
+            <h3 class="text-sm font-bold text-amber-300">🤝 Meu Acerto de Contas</h3>
+            <p id="settlements-summary-text" class="text-xs text-slate-300 mt-0.5">Toque para ver quem te deve e quem você deve</p>
+          </div>
+          <span class="shrink-0 rounded-xl bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950">Ver ›</span>
+        </button>
 
         <div id="expenses-list" class="space-y-2.5"></div>
       </section>
@@ -270,7 +277,10 @@
       <!-- ===== TAB: LISTAS ===== -->
       <section id="tab-listas" class="tab-panel hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-lg font-extrabold">Listas & Checklist</h2>
+          <div>
+            <h2 class="text-lg font-extrabold">Listas & Checklist</h2>
+            <p class="text-[11px] text-slate-400">Suas marcações ficam salvas só para você ✓</p>
+          </div>
           <div class="flex gap-1.5 overflow-x-auto hide-scrollbar" id="list-tabs"></div>
         </div>
 
@@ -347,6 +357,36 @@
         </button>
       </div>
     </nav>
+  </div>
+
+
+  <!-- ==================== MODAL: MEU ACERTO DE CONTAS ==================== -->
+  <div id="settlements-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-3xl border border-slate-700/80 bg-slate-900 p-5 shadow-2xl space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-amber-300">🤝 Meu Acerto de Contas</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Resumo exclusivo para <span id="modal-user-name" class="font-bold text-sky-400">...</span></p>
+        </div>
+        <button type="button" id="close-settlements-btn" class="rounded-xl border border-slate-700 bg-slate-800 px-2.5 py-1 text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-700 transition">✕</button>
+      </div>
+
+      <div id="modal-net-balance" class="rounded-2xl border border-slate-800 bg-slate-950/70 p-4 text-center"></div>
+
+      <div class="space-y-3 max-h-[50vh] overflow-y-auto pr-1">
+        <div class="rounded-2xl border border-emerald-500/25 bg-emerald-500/5 p-3.5 space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400">💰 Quem me deve</h4>
+          <div id="modal-owed-to-me" class="space-y-1.5 text-xs text-slate-200"></div>
+        </div>
+
+        <div class="rounded-2xl border border-rose-500/25 bg-rose-500/5 p-3.5 space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-rose-400">💸 Quem eu devo</h4>
+          <div id="modal-i-owe" class="space-y-1.5 text-xs text-slate-200"></div>
+        </div>
+      </div>
+
+      <button type="button" id="close-settlements-footer-btn" class="w-full rounded-xl bg-slate-800 border border-slate-700 py-2.5 text-xs font-bold text-slate-200 hover:bg-slate-700 transition">Fechar</button>
+    </div>
   </div>
 
   <!-- Firebase SDK (Module) -->
@@ -798,6 +838,15 @@
       });
     }
 
+    function isItemDoneForUser(item, nick) {
+      if (!item) return false;
+      const u = normName(nick);
+      if (item.doneBy && typeof item.doneBy === "object" && u) {
+        return Boolean(item.doneBy[u]);
+      }
+      return false;
+    }
+
     function renderAll() {
       updateCountdown();
       const { total, perPerson, transfers } = computeSettlements(state.expenses);
@@ -808,8 +857,9 @@
       document.getElementById("kpi-budget-left").textContent = fmtBRL(budgetLeft);
       document.getElementById("kpi-budget-left").className = `text-xl font-black mt-1 ${budgetLeft >= 0 ? "text-emerald-400" : "text-rose-400"}`;
 
+      const me = normName(currentUserNick);
       const allItems = Object.values(state.checklists).flat();
-      const doneItems = allItems.filter(i => i.done).length;
+      const doneItems = allItems.filter(i => isItemDoneForUser(i, me)).length;
       const pct = allItems.length ? Math.round((doneItems / allItems.length) * 100) : 0;
       document.getElementById("kpi-checklist").textContent = `${pct}%`;
 
@@ -900,10 +950,77 @@
       saveState();
     });
 
+    function renderMySettlements(transfers) {
+      const me = normName(currentUserNick);
+      const owedToMe = transfers.filter(t => normName(t.to) === me);
+      const iOwe = transfers.filter(t => normName(t.from) === me);
+
+      const totalReceive = owedToMe.reduce((sum, t) => sum + t.amount, 0);
+      const totalPay = iOwe.reduce((sum, t) => sum + t.amount, 0);
+      const net = totalReceive - totalPay;
+
+      const summaryEl = document.getElementById("settlements-summary-text");
+      if (summaryEl) {
+        if (!me) {
+          summaryEl.textContent = "Toque para ver quem te deve e quem você deve";
+        } else if (owedToMe.length === 0 && iOwe.length === 0) {
+          summaryEl.innerHTML = `<span class="text-emerald-400 font-semibold">Tudo quitado pra você!</span>`;
+        } else {
+          const parts = [];
+          if (totalReceive > 0.01) parts.push(`<span class="text-emerald-400 font-semibold">Recebe ${fmtBRL(totalReceive)}</span>`);
+          if (totalPay > 0.01) parts.push(`<span class="text-rose-400 font-semibold">Deve ${fmtBRL(totalPay)}</span>`);
+          summaryEl.innerHTML = parts.join(" · ");
+        }
+      }
+
+      const modalUserEl = document.getElementById("modal-user-name");
+      if (modalUserEl) modalUserEl.textContent = me || "você";
+
+      const netEl = document.getElementById("modal-net-balance");
+      if (netEl) {
+        if (Math.abs(net) < 0.01) {
+          netEl.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-slate-400">Seu saldo final</p><p class="text-xl font-black text-emerald-400 mt-1">Tudo quitado ✓</p>`;
+        } else if (net > 0) {
+          netEl.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-slate-400">Você tem a receber no total</p><p class="text-2xl font-black text-emerald-400 mt-1">+ ${fmtBRL(net)}</p>`;
+        } else {
+          netEl.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-slate-400">Você deve no total</p><p class="text-2xl font-black text-rose-400 mt-1">- ${fmtBRL(Math.abs(net))}</p>`;
+        }
+      }
+
+      const owedEl = document.getElementById("modal-owed-to-me");
+      if (owedEl) {
+        owedEl.innerHTML = owedToMe.length
+          ? owedToMe.map(t => `<div class="flex items-center justify-between rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-2"><span class="capitalize font-semibold text-slate-100">${t.from}</span><span class="font-bold text-emerald-400">${fmtBRL(t.amount)}</span></div>`).join("")
+          : `<p class="text-slate-400">Ninguém te deve nada no momento.</p>`;
+      }
+
+      const oweEl = document.getElementById("modal-i-owe");
+      if (oweEl) {
+        oweEl.innerHTML = iOwe.length
+          ? iOwe.map(t => `<div class="flex items-center justify-between rounded-xl bg-slate-900/80 border border-slate-800 px-3 py-2"><span class="capitalize font-semibold text-slate-100">${t.to}</span><span class="font-bold text-rose-400">${fmtBRL(t.amount)}</span></div>`).join("")
+          : `<p class="text-slate-400">Você não deve nada para ninguém!</p>`;
+      }
+    }
+
+    const settlementsModal = document.getElementById("settlements-modal");
+    const openSettlementsBtn = document.getElementById("open-settlements-btn");
+    const closeSettlementsBtn = document.getElementById("close-settlements-btn");
+    const closeSettlementsFooterBtn = document.getElementById("close-settlements-footer-btn");
+
+    if (openSettlementsBtn && settlementsModal) {
+      openSettlementsBtn.addEventListener("click", () => settlementsModal.classList.remove("hidden"));
+    }
+    const closeSettlements = () => settlementsModal && settlementsModal.classList.add("hidden");
+    if (closeSettlementsBtn) closeSettlementsBtn.addEventListener("click", closeSettlements);
+    if (closeSettlementsFooterBtn) closeSettlementsFooterBtn.addEventListener("click", closeSettlements);
+    if (settlementsModal) {
+      settlementsModal.addEventListener("click", (e) => {
+        if (e.target === settlementsModal) closeSettlements();
+      });
+    }
+
     function renderExpenses(transfers) {
-      document.getElementById("settlements-list").innerHTML = transfers.length
-        ? transfers.map(t => `<p>• <strong class="text-rose-300">${t.from}</strong> paga <strong class="text-emerald-300">${fmtBRL(t.amount)}</strong> para <strong class="text-sky-300">${t.to}</strong></p>`).join("")
-        : `<p class="text-slate-400">Tudo quitado por enquanto!</p>`;
+      renderMySettlements(transfers);
 
       const knownAll = getKnownPeople();
       const me = normName(currentUserNick);
@@ -1020,6 +1137,7 @@
     });
 
     function renderChecklists() {
+      const me = normName(currentUserNick);
       const tabsEl = document.getElementById("list-tabs");
       tabsEl.innerHTML = Object.keys(LIST_LABELS).map(k => `
         <button data-list="${k}" class="rounded-lg px-3 py-1 text-xs font-semibold ${activeListTab === k ? "bg-sky-500 text-slate-950" : "bg-slate-800 text-slate-300"}">${LIST_LABELS[k]}</button>
@@ -1029,21 +1147,28 @@
       });
 
       const items = state.checklists[activeListTab] || [];
-      document.getElementById("checklist-items").innerHTML = items.map(it => `
+      document.getElementById("checklist-items").innerHTML = items.map(it => {
+        const checkedByMe = isItemDoneForUser(it, me);
+        return `
         <div class="flex items-center justify-between gap-2 rounded-2xl border border-slate-800 bg-slate-900/80 p-3">
           <label class="flex items-center gap-3 cursor-pointer flex-1">
-            <input type="checkbox" ${it.done ? "checked" : ""} data-chk="${it.id}" class="h-4 w-4 accent-emerald-500 rounded">
-            <span class="text-sm ${it.done ? "line-through text-slate-500" : "text-slate-100"}">${it.text}</span>
+            <input type="checkbox" ${checkedByMe ? "checked" : ""} data-chk="${it.id}" class="h-4 w-4 accent-emerald-500 rounded">
+            <span class="text-sm ${checkedByMe ? "line-through text-slate-500" : "text-slate-100"}">${it.text}</span>
             ${it.owner ? `<span class="text-[11px] rounded-full bg-slate-800 px-2 py-0.5 text-sky-300">${it.owner}</span>` : ""}
           </label>
           <button data-del-chk="${it.id}" class="text-xs text-slate-500 hover:text-rose-400">✕</button>
         </div>
-      `).join("");
+      `;
+      }).join("");
 
       document.querySelectorAll("[data-chk]").forEach(el => {
         el.onchange = () => {
           const item = items.find(x => x.id === el.dataset.chk);
-          if (item) { item.done = el.checked; saveState(); }
+          if (item && me) {
+            if (!item.doneBy || typeof item.doneBy !== "object") item.doneBy = {};
+            item.doneBy[me] = el.checked;
+            saveState();
+          }
         };
       });
       document.querySelectorAll("[data-del-chk]").forEach(el => {
@@ -1061,7 +1186,7 @@
         id: "c" + Date.now(),
         text: document.getElementById("chk-text").value.trim(),
         owner: document.getElementById("chk-owner").value.trim(),
-        done: false
+        doneBy: {}
       });
       e.target.reset();
       saveState();
